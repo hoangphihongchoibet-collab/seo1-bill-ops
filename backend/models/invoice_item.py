@@ -12,6 +12,7 @@ class InvoiceItem(db.Model):
     # From CSV
     thuong_hieu = db.Column(db.String(120), nullable=False)  # GOOD88, 99OK...
     domain = db.Column(db.String(255), nullable=False)
+    site_dich_vu = db.Column(db.String(255), nullable=True)  # For Content/Backlink/Entity
     muc_dich = db.Column(db.String(120), nullable=False)  # Gia hạn, Text mới
     ngay_len_text = db.Column(db.Date, nullable=True)
     ngay_het_han = db.Column(db.Date, nullable=True)
@@ -29,6 +30,7 @@ class InvoiceItem(db.Model):
             'invoice_group_id': self.invoice_group_id,
             'thuong_hieu': self.thuong_hieu,
             'domain': self.domain,
+            'site_dich_vu': self.site_dich_vu,
             'muc_dich': self.muc_dich,
             'ngay_len_text': self.ngay_len_text.isoformat() if self.ngay_len_text else None,
             'ngay_het_han': self.ngay_het_han.isoformat() if self.ngay_het_han else None,

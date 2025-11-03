@@ -58,6 +58,7 @@ class CSVParser:
                     'thuong_hieu': clean_string(row.get(CSV_COLUMNS['THUONG_HIEU'], '')),
                     'phan_loai_brand': clean_string(row.get(CSV_COLUMNS['PHAN_LOAI_BRAND'], '')),
                     'domain': clean_string(row.get(CSV_COLUMNS['DOMAIN'], '')),
+                    'site_dich_vu': clean_string(row.get(CSV_COLUMNS['SITE_DICH_VU'], '')),
                     'muc_dich': clean_string(row.get(CSV_COLUMNS['MUC_DICH'], '')),
                     'ngay_len_text': parse_date(row.get(CSV_COLUMNS['NGAY_LEN_TEXT'])),
                     'ngay_het_han': parse_date(row.get(CSV_COLUMNS['NGAY_HET_HAN'])),

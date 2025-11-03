@@ -13,19 +13,30 @@ def calculate_time_period(start_date, end_date):
     """
     Calculate time period between two dates
     Returns string like "1 tháng", "2 tháng", "Vĩnh Viễn"
+    Accepts: date objects, datetime objects, or date strings
     """
     if not end_date:
         return "Vĩnh Viễn"
-    
+
     if not start_date:
         return "Vĩnh Viễn"
-    
+
+    # Parse dates if they are strings
+    if isinstance(start_date, str):
+        start_date = parse_date(start_date)
+    if isinstance(end_date, str):
+        end_date = parse_date(end_date)
+
+    # Check if parsing was successful
+    if not start_date or not end_date:
+        return "Vĩnh Viễn"
+
     # Calculate difference
     delta = relativedelta(end_date, start_date)
-    
+
     # Calculate total months
     total_months = delta.years * 12 + delta.months
-    
+
     if total_months > 0:
         if delta.years > 0:
             return f"{delta.years} năm" + (f" {delta.months} tháng" if delta.months > 0 else "")
@@ -95,19 +106,22 @@ def format_muc_dich(muc_dich, loai_dich_vu):
     """
     Format mục đích based on value and loại dịch vụ
     Auto-logic:
-    - content → Dựng site
+    - content/backlink/entity → Tăng trust cho site
     - guestpost → Thúc đẩy ranking / Tăng Trust
+    - textlink → use mapping or original value
     """
     from utils.constants import MUC_DICH_MAPPING
 
     # Auto-logic based on loai_dich_vu
     loai_dv_lower = loai_dich_vu.lower()
-    if loai_dv_lower == 'content':
-        return 'Dựng site'
+
+    # For Content, Backlink, Entity → default to "Tăng trust cho site"
+    if loai_dv_lower in ['content', 'backlink', 'entity']:
+        return 'Tăng trust cho site'
     elif loai_dv_lower == 'guestpost':
         return 'Thúc đẩy ranking / Tăng Trust'
 
-    # Use mapping if available
+    # For Textlink, use mapping if available
     if muc_dich in MUC_DICH_MAPPING:
         return MUC_DICH_MAPPING[muc_dich]
 

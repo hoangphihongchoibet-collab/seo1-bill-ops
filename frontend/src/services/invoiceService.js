@@ -5,7 +5,7 @@ const invoiceService = {
   validateCSV: async (file) => {
     const formData = new FormData();
     formData.append('file', file);
-    
+
     const response = await api.post('/upload/validate', formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
@@ -14,7 +14,7 @@ const invoiceService = {
     return response.data;
   },
 
-  // Create invoice
+  // Create invoice from CSV
   createInvoice: async (file, data) => {
     const formData = new FormData();
     formData.append('file', file);
@@ -22,11 +22,20 @@ const invoiceService = {
     formData.append('nghiem_thu_type', data.nghiemThuType);
     formData.append('payment_wallet_type', data.paymentWalletType);
     formData.append('payment_address', data.paymentAddress);
-    
+
     const response = await api.post('/invoices', formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
+    });
+    return response.data;
+  },
+
+  // Create invoice from manual JSON data
+  createManualInvoice: async (items, metadata = {}) => {
+    const response = await api.post('/invoices/manual', {
+      items,
+      metadata
     });
     return response.data;
   },

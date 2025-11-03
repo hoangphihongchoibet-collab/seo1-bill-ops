@@ -16,10 +16,184 @@ from services.grouping_service import GroupingService
 from services.invoice_generator import InvoiceGenerator
 from database.db import db
 from utils.constants import ROLE_ADMIN
+from utils.helpers import parse_date
 
 invoice_bp = Blueprint('invoice', __name__, url_prefix='/api/invoices')
 
 UPLOAD_FOLDER = '/tmp/uploads'
+
+@invoice_bp.route('/manual', methods=['POST'])
+# @jwt_required()  # Disabled for testing
+def create_manual_invoice():
+    """Create new invoice from manual JSON data"""
+    print("=== CREATE MANUAL INVOICE CALLED ===")
+    user_id = 1  # get_jwt_identity()  # Hardcoded for testing
+
+    # Get client info for logging
+    ip_address = request.remote_addr
+    user_agent = request.headers.get('User-Agent', '')[:255]
+    print(f"User info: user_id={user_id}, ip={ip_address}")
+
+    try:
+        # Get JSON data
+        data = request.get_json()
+        print(f"Request data received: {type(data)}")
+        if data:
+            print(f"Data keys: {data.keys()}")
+            print(f"Items count: {len(data.get('items', []))}")
+
+        if not data or 'items' not in data:
+            create_activity_log(
+                action='create_manual_invoice',
+                status='error',
+                user_id=user_id,
+                error_message='Không có dữ liệu được gửi',
+                error_type='ValidationError',
+                ip_address=ip_address,
+                user_agent=user_agent
+            )
+            return jsonify({'error': 'Không có dữ liệu được gửi'}), 400
+
+        items = data['items']
+        metadata = data.get('metadata', {})
+
+        if not items or len(items) == 0:
+            return jsonify({'error': 'Không có dòng dữ liệu nào'}), 400
+
+        # Get brand mappings
+        brand_mappings = BrandMapping.query.filter_by(is_active=True).all()
+
+        # Group items
+        grouping = GroupingService(items, brand_mappings)
+        groups_data = grouping.prepare_groups_data()
+        domains = grouping.get_all_domains()
+
+        # Calculate totals with currency conversion
+        use_api_rate = current_app.config.get('USE_REALTIME_EXCHANGE_RATE', True)
+        currency_totals = grouping.calculate_total_with_conversion(use_api_rate=use_api_rate)
+        total_amount = currency_totals['total_original']
+
+        # Get metadata
+        nguoi_de_xuat = items[0].get('nguoi_de_xuat', '')
+        loai_dich_vu = items[0].get('loai_dich_vu', '')
+        link_nghiem_thu = metadata.get('link_nghiem_thu', '')
+        nghiem_thu_type = metadata.get('nghiem_thu_type', 'Nghiệm thu trước')
+        payment_wallet_type = metadata.get('payment_wallet_type', 'USDT - BEP20')
+        payment_address = metadata.get('payment_address', 'Chưa cung cấp')
+        link_bao_gia = metadata.get('link_bao_gia', '')
+
+        # Generate invoice text
+        generator = InvoiceGenerator(
+            nguoi_de_xuat=nguoi_de_xuat,
+            loai_dich_vu=loai_dich_vu,
+            groups_data=groups_data,
+            link_nghiem_thu=link_nghiem_thu,
+            nghiem_thu_type=nghiem_thu_type,
+            link_bao_gia=link_bao_gia,
+            payment_wallet_type=payment_wallet_type,
+            payment_address=payment_address,
+            domains=domains,
+            currency_info=currency_totals
+        )
+        invoice_text = generator.generate()
+
+        # Create invoice
+        invoice = Invoice(
+            user_id=user_id,
+            nguoi_de_xuat=nguoi_de_xuat,
+            loai_dich_vu=loai_dich_vu,
+            link_nghiem_thu=link_nghiem_thu,
+            nghiem_thu_type=nghiem_thu_type,
+            link_bao_gia=link_bao_gia,
+            payment_wallet_type=payment_wallet_type,
+            payment_address=payment_address,
+            total_amount=total_amount,
+            invoice_text=invoice_text
+        )
+        db.session.add(invoice)
+        db.session.flush()
+
+        # Create groups and items
+        for group_data in groups_data:
+            group = InvoiceGroup(
+                invoice_id=invoice.id,
+                classification_code=group_data['classification_code'],
+                group_name=group_data['group_name'],
+                textlink_count=group_data['totals']['count'],
+                total_price=group_data['totals']['total_price'],
+                total_discount=group_data['totals']['total_discount'],
+                total_amount=group_data['totals']['total_amount'],
+                discount_percentage=group_data['totals']['discount_percentage']
+            )
+            db.session.add(group)
+            db.session.flush()
+
+            # Create items
+            for item_data in group_data['items']:
+                item = InvoiceItem(
+                    invoice_group_id=group.id,
+                    thuong_hieu=item_data.get('thuong_hieu', ''),
+                    domain=item_data.get('domain', ''),
+                    site_dich_vu=item_data.get('site_dich_vu', ''),
+                    muc_dich=item_data.get('muc_dich', ''),
+                    ngay_len_text=parse_date(item_data.get('ngay_len_text')) if item_data.get('ngay_len_text') else None,
+                    ngay_het_han=parse_date(item_data.get('ngay_het_han')) if item_data.get('ngay_het_han') else None,
+                    nguyen_gia=item_data.get('nguyen_gia', 0),
+                    chiet_khau=item_data.get('chiet_khau', 0),
+                    thanh_tien=item_data.get('thanh_tien', 0)
+                )
+                db.session.add(item)
+
+        db.session.commit()
+
+        # Log successful invoice creation
+        create_activity_log(
+            action='create_manual_invoice',
+            status='success',
+            user_id=user_id,
+            resource_type='invoice',
+            resource_id=invoice.id,
+            items_count=len(items),
+            total_amount=total_amount,
+            currency=currency_totals.get('currency', 'USDT'),
+            ip_address=ip_address,
+            user_agent=user_agent,
+            metadata={
+                'nguoi_de_xuat': nguoi_de_xuat,
+                'loai_dich_vu': loai_dich_vu,
+                'groups_count': len(groups_data),
+                'domains_count': len(domains),
+                'exchange_rate': currency_totals.get('exchange_rate', 0),
+                'total_vnd': currency_totals.get('total_vnd', 0),
+                'total_usdt': currency_totals.get('total_usdt', 0)
+            }
+        )
+
+        return jsonify({
+            'message': 'Tạo invoice thành công',
+            'invoice': invoice.to_dict(include_text=True)
+        }), 201
+
+    except Exception as e:
+        db.session.rollback()
+
+        # Print detailed error for debugging
+        import traceback
+        print(f"ERROR in create_manual_invoice: {str(e)}")
+        print(traceback.format_exc())
+
+        # Log error
+        create_activity_log(
+            action='create_manual_invoice',
+            status='error',
+            user_id=user_id,
+            error_message=str(e),
+            error_type=type(e).__name__,
+            ip_address=ip_address,
+            user_agent=user_agent
+        )
+
+        return jsonify({'error': f'Lỗi tạo invoice: {str(e)}'}), 500
 
 @invoice_bp.route('', methods=['POST'])
 # @jwt_required()  # Disabled for testing
@@ -158,9 +332,10 @@ def create_invoice():
                     invoice_group_id=group.id,
                     thuong_hieu=item_data.get('thuong_hieu', ''),
                     domain=item_data.get('domain', ''),
+                    site_dich_vu=item_data.get('site_dich_vu', ''),
                     muc_dich=item_data.get('muc_dich', ''),
-                    ngay_len_text=item_data.get('ngay_len_text'),
-                    ngay_het_han=item_data.get('ngay_het_han'),
+                    ngay_len_text=parse_date(item_data.get('ngay_len_text')) if item_data.get('ngay_len_text') else None,
+                    ngay_het_han=parse_date(item_data.get('ngay_het_han')) if item_data.get('ngay_het_han') else None,
                     nguyen_gia=item_data.get('nguyen_gia', 0),
                     chiet_khau=item_data.get('chiet_khau', 0),
                     thanh_tien=item_data.get('thanh_tien', 0)

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
-import { FileText, Copy, Edit3, ChevronDown, X, Save, Check, Tag } from 'lucide-react';
+import { FileText, Copy, Edit3, ChevronDown, X, Save, Check, Tag, CheckCircle, XCircle } from 'lucide-react';
 import { copyToClipboard } from '../utils/helpers';
 
 const InvoiceCard = ({ invoice, fileName, onRemove, onUpdate }) => {
@@ -8,7 +8,25 @@ const InvoiceCard = ({ invoice, fileName, onRemove, onUpdate }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [editedText, setEditedText] = useState(invoice.invoice_text || '');
   const [copySuccess, setCopySuccess] = useState(false);
-  const [linkNghiemThu, setLinkNghiemThu] = useState('');
+
+  // Extract link from invoice text on mount
+  const extractLinkFromText = (text) => {
+    const linkPattern = /Link nghiệm thu \([^)]+\): (.+)$/m;
+    const match = text.match(linkPattern);
+    if (match && match[1] && match[1] !== '(chưa có)') {
+      return match[1].trim();
+    }
+    return '';
+  };
+
+  const [linkNghiemThu, setLinkNghiemThu] = useState(extractLinkFromText(invoice.invoice_text || ''));
+
+  // Update link when invoice changes
+  useEffect(() => {
+    const link = extractLinkFromText(invoice.invoice_text || '');
+    setLinkNghiemThu(link);
+    setEditedText(invoice.invoice_text || '');
+  }, [invoice.invoice_text]);
 
   const handleCopy = async () => {
     const success = await copyToClipboard(editedText);
@@ -94,96 +112,98 @@ const InvoiceCard = ({ invoice, fileName, onRemove, onUpdate }) => {
   };
 
   return (
-    <div className="bg-white rounded-lg border border-gray-200 hover:border-gray-300 transition-all duration-200 overflow-hidden shadow-sm">
-      {/* Header - Compact & Clean */}
-      <div className="p-3 flex items-center justify-between border-b border-gray-200 bg-gray-50">
-        <div className="flex items-center space-x-3 flex-1 min-w-0">
-          <div className="w-8 h-8 bg-blue-50 rounded flex items-center justify-center shrink-0">
-            <FileText className="w-4 h-4 text-blue-600" />
-          </div>
+    <div className="bg-white rounded-lg border border-gray-200 hover:border-blue-300 hover:shadow-sm transition-all overflow-hidden">
+      {/* Header - Minimal & Modern */}
+      <div className="p-3.5 flex items-center justify-between">
+        <div className="flex items-center space-x-2.5 flex-1 min-w-0">
+          <FileText className="w-4 h-4 text-blue-600 shrink-0" />
           <div className="flex-1 min-w-0">
-            <h3 className="text-sm font-semibold text-gray-900 truncate">{fileName}</h3>
-            <div className="flex items-center space-x-2 text-xs text-gray-600 mt-0.5">
-              <span>{websiteCount} sites</span>
+            <h3 className="text-sm font-medium text-gray-900 truncate">{fileName}</h3>
+            <div className="flex items-center gap-2 text-xs text-gray-500 mt-0.5">
+              <span className="flex items-center gap-1">
+                <Tag className="w-3 h-3" />
+                {websiteCount}
+              </span>
               <span>•</span>
-              <span className={`font-medium ${getCurrencyColor()}`}>{total}</span>
+              <span className={`font-semibold ${getCurrencyColor()}`}>{total}</span>
+              <span>•</span>
+              {linkNghiemThu ? (
+                <span className="flex items-center gap-1 text-emerald-600">
+                  <CheckCircle className="w-3 h-3" />
+                  <span className="text-[10px] font-medium">Link OK</span>
+                </span>
+              ) : (
+                <span className="flex items-center gap-1 text-red-600">
+                  <XCircle className="w-3 h-3" />
+                  <span className="text-[10px] font-medium">Chưa link</span>
+                </span>
+              )}
             </div>
           </div>
         </div>
 
         {/* Action buttons */}
-        <div className="flex items-center space-x-1 ml-3">
-          {copySuccess && (
-            <div className="flex items-center space-x-1 text-xs text-emerald-600 font-medium mr-2">
-              <Check className="w-3 h-3" />
-            </div>
-          )}
+        <div className="flex items-center gap-1 ml-2">
+          {copySuccess && <Check className="w-3.5 h-3.5 text-emerald-500" />}
           <button
             onClick={handleCopy}
-            className="p-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
-            title="Sao chép"
+            className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
+            title="Copy"
           >
             <Copy className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={() => setIsEditing(!isEditing)}
             className={`p-1.5 rounded transition-colors ${
-              isEditing
-                ? 'text-emerald-600 bg-emerald-50'
-                : 'text-gray-500 hover:text-emerald-600 hover:bg-emerald-50'
+              isEditing ? 'text-emerald-600 bg-emerald-50' : 'text-gray-400 hover:text-emerald-600 hover:bg-emerald-50'
             }`}
-            title="Chỉnh sửa"
+            title="Edit"
           >
             <Edit3 className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={() => setIsExpanded(!isExpanded)}
-            className="p-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
-            title={isExpanded ? "Thu gọn" : "Mở rộng"}
+            className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-50 rounded transition-colors"
+            title={isExpanded ? "Collapse" : "Expand"}
           >
             <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
           </button>
           <button
             onClick={onRemove}
-            className="p-1.5 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
-            title="Xóa"
+            className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
+            title="Remove"
           >
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
 
-      {/* Brand chips - Always visible */}
+      {/* Brand chips - Compact */}
       {brandDetails.length > 0 && (
-        <div className="px-3 py-2 flex items-center flex-wrap gap-1.5 bg-slate-50 border-b border-gray-200">
+        <div className="px-3.5 pb-3 flex items-center flex-wrap gap-1.5">
           {brandDetails.map((brand, idx) => (
-            <div
+            <span
               key={idx}
-              className="inline-flex items-center space-x-1 px-2 py-0.5 bg-white border border-gray-200 rounded text-xs shadow-sm"
+              className="inline-flex items-center gap-1 px-2 py-0.5 bg-purple-50 text-purple-700 rounded-md text-[11px] font-medium"
             >
-              <Tag className="w-3 h-3 text-purple-500" />
-              <span className="font-semibold text-gray-900">{brand.name}</span>
-              <span className="text-gray-400">·</span>
-              <span className="text-gray-600">{brand.count}</span>
-            </div>
+              {brand.name} × {brand.count}
+            </span>
           ))}
         </div>
       )}
 
       {/* Expanded content */}
       {isExpanded && (
-        <div className="p-3 bg-gray-50 space-y-3">
-          {/* Link Nghiệm Thu Input */}
-          <div className="bg-white rounded border border-gray-200 p-3 shadow-sm">
-            <label className="block text-xs font-semibold text-gray-700 mb-2">
-              Link Nghiệm Thu
-            </label>
+        <div className="border-t border-gray-100 bg-gray-50 p-3.5 space-y-3">
+          {/* Link Input */}
+          <div>
+            <label className="block text-xs font-medium text-gray-700 mb-1.5">Link Nghiệm Thu</label>
             <input
               type="text"
               value={linkNghiemThu}
               onChange={(e) => handleLinkNghiemThuChange(e.target.value)}
-              placeholder="Nhập link nghiệm thu..."
-              className="w-full px-3 py-2 text-sm bg-white border border-gray-300 text-gray-900 placeholder-gray-400 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+              placeholder="Nhập link..."
+              className="w-full px-3 py-2 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
           </div>
 
@@ -193,28 +213,28 @@ const InvoiceCard = ({ invoice, fileName, onRemove, onUpdate }) => {
               <textarea
                 value={editedText}
                 onChange={(e) => setEditedText(e.target.value)}
-                className="w-full h-96 p-3 font-mono text-xs bg-white border border-gray-300 text-gray-900 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none transition-all"
-                placeholder="Chỉnh sửa nội dung phiếu..."
+                className="w-full h-80 p-3 font-mono text-xs border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                placeholder="Edit content..."
               />
-              <div className="flex space-x-2">
+              <div className="flex gap-2">
                 <button
                   onClick={handleSaveEdit}
-                  className="px-3 py-1.5 text-sm bg-emerald-600 hover:bg-emerald-700 text-white rounded transition-colors font-semibold flex items-center space-x-1.5 shadow-sm"
+                  className="px-3 py-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white rounded-md font-medium flex items-center gap-1.5"
                 >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>Lưu</span>
+                  <Save className="w-3 h-3" />
+                  Lưu
                 </button>
                 <button
                   onClick={handleCancelEdit}
-                  className="px-3 py-1.5 text-sm bg-gray-200 hover:bg-gray-300 text-gray-700 rounded transition-colors font-semibold flex items-center space-x-1.5"
+                  className="px-3 py-1.5 text-xs bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-md font-medium flex items-center gap-1.5"
                 >
-                  <X className="w-3.5 h-3.5" />
-                  <span>Hủy</span>
+                  <X className="w-3 h-3" />
+                  Hủy
                 </button>
               </div>
             </div>
           ) : (
-            <div className="bg-white rounded border border-gray-200 p-3 shadow-sm">
+            <div className="bg-white border border-gray-200 rounded-md p-3">
               <pre className="whitespace-pre-wrap text-xs font-mono text-gray-800 leading-relaxed">
                 {editedText}
               </pre>

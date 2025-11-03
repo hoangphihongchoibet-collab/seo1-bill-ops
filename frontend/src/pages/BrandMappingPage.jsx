@@ -1,19 +1,17 @@
 import { useState, useEffect } from 'react';
-import { Plus, Save, X, Edit3, Trash2, Power, Check, Info, Tag } from 'lucide-react';
+import { Plus, Save, X, Edit3, Trash2, Power, Check, Tag } from 'lucide-react';
+import toast from 'react-hot-toast';
 import brandMappingService from '../services/brandMappingService';
 import LoadingSpinner from '../components/shared/LoadingSpinner';
-import ErrorAlert from '../components/shared/ErrorAlert';
 import { getErrorMessage } from '../utils/helpers';
 
 const BrandMappingPage = () => {
   const [mappings, setMappings] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({ classificationCode: '', groupName: '' });
   const [isAdding, setIsAdding] = useState(false);
   const [newMapping, setNewMapping] = useState({ classificationCode: '', groupName: '' });
-  const [successMessage, setSuccessMessage] = useState('');
 
   useEffect(() => {
     loadMappings();
@@ -22,11 +20,10 @@ const BrandMappingPage = () => {
   const loadMappings = async () => {
     try {
       setLoading(true);
-      setError('');
       const data = await brandMappingService.getMappings();
       setMappings(data);
     } catch (err) {
-      setError(getErrorMessage(err));
+      toast.error(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -34,20 +31,18 @@ const BrandMappingPage = () => {
 
   const handleAdd = async () => {
     if (!newMapping.classificationCode || !newMapping.groupName) {
-      setError('Vui lòng nhập đầy đủ thông tin');
+      toast.error('Vui lòng nhập đầy đủ thông tin');
       return;
     }
 
     try {
-      setError('');
       await brandMappingService.createMapping(newMapping);
-      setSuccessMessage('Thêm brand mapping thành công!');
-      setTimeout(() => setSuccessMessage(''), 3000);
+      toast.success('Thêm brand mapping thành công!');
       setIsAdding(false);
       setNewMapping({ classificationCode: '', groupName: '' });
       loadMappings();
     } catch (err) {
-      setError(getErrorMessage(err));
+      toast.error(getErrorMessage(err));
     }
   };
 
@@ -61,14 +56,12 @@ const BrandMappingPage = () => {
 
   const handleSaveEdit = async (id) => {
     try {
-      setError('');
       await brandMappingService.updateMapping(id, editForm);
-      setSuccessMessage('Cập nhật thành công!');
-      setTimeout(() => setSuccessMessage(''), 3000);
+      toast.success('Cập nhật thành công!');
       setEditingId(null);
       loadMappings();
     } catch (err) {
-      setError(getErrorMessage(err));
+      toast.error(getErrorMessage(err));
     }
   };
 
@@ -83,27 +76,23 @@ const BrandMappingPage = () => {
     }
 
     try {
-      setError('');
       await brandMappingService.deleteMapping(id);
-      setSuccessMessage('Xóa thành công!');
-      setTimeout(() => setSuccessMessage(''), 3000);
+      toast.success('Xóa thành công!');
       loadMappings();
     } catch (err) {
-      setError(getErrorMessage(err));
+      toast.error(getErrorMessage(err));
     }
   };
 
   const handleToggleActive = async (id, currentStatus) => {
     try {
-      setError('');
       await brandMappingService.updateMapping(id, {
         isActive: !currentStatus,
       });
-      setSuccessMessage(`${!currentStatus ? 'Kích hoạt' : 'Vô hiệu hóa'} thành công!`);
-      setTimeout(() => setSuccessMessage(''), 3000);
+      toast.success(`${!currentStatus ? 'Kích hoạt' : 'Vô hiệu hóa'} thành công!`);
       loadMappings();
     } catch (err) {
-      setError(getErrorMessage(err));
+      toast.error(getErrorMessage(err));
     }
   };
 
@@ -134,14 +123,14 @@ const BrandMappingPage = () => {
 
         {/* Statistics Cards - Crypto Style */}
         <div className="grid grid-cols-3 gap-2 mb-6">
-          <div className="bg-slate-900 border border-slate-700 rounded-lg p-3 shadow-lg">
+          <div className="bg-slate-900 border border-slate-700 rounded-lg p-3 shadow-sm">
             <div className="flex items-center space-x-1.5 mb-1.5">
               <Tag className="w-3.5 h-3.5 text-purple-400" />
               <p className="text-[10px] font-medium text-slate-400 uppercase tracking-wider">Tổng</p>
             </div>
             <p className="text-xl font-bold text-white">{mappings.length}</p>
           </div>
-          <div className="bg-emerald-900 border border-emerald-700 rounded-lg p-3 shadow-lg">
+          <div className="bg-emerald-900 border border-emerald-700 rounded-lg p-3 shadow-sm">
             <div className="flex items-center space-x-1.5 mb-1.5">
               <Check className="w-3.5 h-3.5 text-emerald-300" />
               <p className="text-[10px] font-medium text-emerald-200 uppercase tracking-wider">Hoạt động</p>
@@ -150,7 +139,7 @@ const BrandMappingPage = () => {
               {mappings.filter(m => m.is_active).length}
             </p>
           </div>
-          <div className="bg-slate-800 border border-slate-600 rounded-lg p-3 shadow-lg">
+          <div className="bg-slate-800 border border-slate-600 rounded-lg p-3 shadow-sm">
             <div className="flex items-center space-x-1.5 mb-1.5">
               <Power className="w-3.5 h-3.5 text-slate-400" />
               <p className="text-[10px] font-medium text-slate-300 uppercase tracking-wider">Vô hiệu</p>
@@ -160,14 +149,6 @@ const BrandMappingPage = () => {
             </p>
           </div>
         </div>
-
-        {error && <ErrorAlert message={error} onClose={() => setError('')} />}
-        {successMessage && (
-          <div className="mb-3 bg-green-50 border border-green-200 rounded-lg p-3 flex items-center justify-center space-x-1.5 text-green-800">
-            <Check className="w-4 h-4" />
-            <span className="text-sm font-medium">{successMessage}</span>
-          </div>
-        )}
 
         {/* Add New Button */}
         <div className="mb-4">

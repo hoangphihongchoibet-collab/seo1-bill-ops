@@ -150,15 +150,32 @@ class InvoiceGenerator:
         count = group['totals']['count']
         loai_dv_lower = self.loai_dich_vu.lower()
 
-        # Auto-logic for quantity label
-        if loai_dv_lower == 'content':
-            quantity_label = 'bài viết'
-        elif loai_dv_lower == 'backlink':
-            quantity_label = 'gói'
-        else:
-            quantity_label = loai_dv_lower
+        # For Content/Backlink/Entity: show count + site_dich_vu
+        if loai_dv_lower in ['content', 'backlink', 'entity']:
+            # Collect site_dich_vu from items in this group
+            site_dich_vu_list = []
+            for item in group['items']:
+                site_dv = item.get('site_dich_vu', '')
+                if site_dv and site_dv not in site_dich_vu_list:
+                    site_dich_vu_list.append(site_dv)
 
-        lines.append(f"3. Số lượng: {count} {quantity_label}")
+            if site_dich_vu_list:
+                # Show count + site_dich_vu names
+                site_names = ', '.join(site_dich_vu_list)
+                lines.append(f"3. Số lượng: {count} {site_names}")
+            else:
+                # Fallback to count if no site_dich_vu
+                lines.append(f"3. Số lượng: {count} gói")
+        else:
+            # For Textlink/GuestPost: show count with label
+            if loai_dv_lower == 'content':
+                quantity_label = 'bài viết'
+            elif loai_dv_lower == 'backlink':
+                quantity_label = 'gói'
+            else:
+                quantity_label = loai_dv_lower
+
+            lines.append(f"3. Số lượng: {count} {quantity_label}")
         
         # 4. Thời gian
         start_date = first_item.get('ngay_len_text')
@@ -241,7 +258,7 @@ class InvoiceGenerator:
         return '\n'.join(lines)
 
     def _generate_websites_section(self):
-        """Generate websites list section - matching standard format"""
+        """Generate websites list section - always show domains/websites"""
         lines = []
         lines.append("Xin bill")
         lines.append("Websites:")

@@ -1,12 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Activity, AlertCircle, CheckCircle, Clock, FileText, Search } from 'lucide-react';
+import toast from 'react-hot-toast';
 import LoadingSpinner from '../components/shared/LoadingSpinner';
-import ErrorAlert from '../components/shared/ErrorAlert';
 
 const ActivityLogsPage = () => {
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [filter, setFilter] = useState('all'); // all, success, error
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -17,7 +16,6 @@ const ActivityLogsPage = () => {
   const loadLogs = async () => {
     try {
       setLoading(true);
-      setError('');
       const response = await fetch('/api/activity-logs');
       if (!response.ok) {
         throw new Error('Failed to fetch logs');
@@ -25,7 +23,7 @@ const ActivityLogsPage = () => {
       const data = await response.json();
       setLogs(data.logs || []);
     } catch (err) {
-      setError(err.message);
+      toast.error(err.message);
     } finally {
       setLoading(false);
     }
@@ -99,21 +97,21 @@ const ActivityLogsPage = () => {
 
         {/* Statistics Cards - Crypto Style */}
         <div className="grid grid-cols-3 gap-2 mb-6">
-          <div className="bg-slate-900 border border-slate-700 rounded-lg p-3 shadow-lg">
+          <div className="bg-slate-900 border border-slate-700 rounded-lg p-3 shadow-sm">
             <div className="flex items-center space-x-1.5 mb-1.5">
               <Activity className="w-3.5 h-3.5 text-blue-400" />
               <p className="text-[10px] font-medium text-slate-400 uppercase tracking-wider">Tổng</p>
             </div>
             <p className="text-xl font-bold text-white">{stats.total}</p>
           </div>
-          <div className="bg-emerald-900 border border-emerald-700 rounded-lg p-3 shadow-lg">
+          <div className="bg-emerald-900 border border-emerald-700 rounded-lg p-3 shadow-sm">
             <div className="flex items-center space-x-1.5 mb-1.5">
               <CheckCircle className="w-3.5 h-3.5 text-emerald-300" />
               <p className="text-[10px] font-medium text-emerald-200 uppercase tracking-wider">Thành công</p>
             </div>
             <p className="text-xl font-bold text-white">{stats.success}</p>
           </div>
-          <div className="bg-red-900 border border-red-700 rounded-lg p-3 shadow-lg">
+          <div className="bg-red-900 border border-red-700 rounded-lg p-3 shadow-sm">
             <div className="flex items-center space-x-1.5 mb-1.5">
               <AlertCircle className="w-3.5 h-3.5 text-red-300" />
               <p className="text-[10px] font-medium text-red-200 uppercase tracking-wider">Lỗi</p>
@@ -121,8 +119,6 @@ const ActivityLogsPage = () => {
             <p className="text-xl font-bold text-white">{stats.error}</p>
           </div>
         </div>
-
-        {error && <ErrorAlert message={error} onClose={() => setError('')} />}
 
         {/* Filters */}
         <div className="bg-white rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-4 mb-4 border border-gray-200">

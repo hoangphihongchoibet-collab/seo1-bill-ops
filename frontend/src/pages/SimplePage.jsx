@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Upload, FileText, TrendingUp, DollarSign, CheckCircle, Info, Tag, Check, X, AlertCircle } from 'lucide-react';
+import toast from 'react-hot-toast';
 import FileUpload from '../components/shared/FileUpload';
 import LoadingSpinner from '../components/shared/LoadingSpinner';
-import ErrorAlert from '../components/shared/ErrorAlert';
 import InvoiceCard from '../components/InvoiceCard';
 import invoiceService from '../services/invoiceService';
 import { getErrorMessage } from '../utils/helpers';
@@ -21,7 +21,6 @@ const SimplePage = () => {
     }
   });
   const [processing, setProcessing] = useState(false);
-  const [error, setError] = useState('');
   const [uploadCount, setUploadCount] = useState(0);
 
   // Save invoices to localStorage whenever they change
@@ -34,7 +33,6 @@ const SimplePage = () => {
   }, [invoices]);
 
   const handleFileSelect = async (selectedFile) => {
-    setError('');
     setProcessing(true);
 
     try {
@@ -54,9 +52,10 @@ const SimplePage = () => {
       }]);
 
       setUploadCount(prev => prev + 1);
+      toast.success('Tạo phiếu thành công!');
     } catch (err) {
       console.error('Error:', err);
-      setError(getErrorMessage(err));
+      toast.error(getErrorMessage(err));
     } finally {
       setProcessing(false);
     }
@@ -126,7 +125,7 @@ const SimplePage = () => {
         {invoices.length > 0 && (
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2 mb-6">
             {/* Total Invoices */}
-            <div className="bg-slate-900 border border-slate-700 rounded-lg p-3 shadow-lg">
+            <div className="bg-slate-900 border border-slate-700 rounded-lg p-3 shadow-sm">
               <div className="flex items-center space-x-1.5 mb-1.5">
                 <FileText className="w-3.5 h-3.5 text-blue-400" />
                 <p className="text-[10px] font-medium text-slate-400 uppercase tracking-wider">Phiếu</p>
@@ -135,7 +134,7 @@ const SimplePage = () => {
             </div>
 
             {/* Total Brands */}
-            <div className="bg-slate-900 border border-slate-700 rounded-lg p-3 shadow-lg">
+            <div className="bg-slate-900 border border-slate-700 rounded-lg p-3 shadow-sm">
               <div className="flex items-center space-x-1.5 mb-1.5">
                 <Tag className="w-3.5 h-3.5 text-purple-400" />
                 <p className="text-[10px] font-medium text-slate-400 uppercase tracking-wider">Thương hiệu</p>
@@ -144,7 +143,7 @@ const SimplePage = () => {
             </div>
 
             {/* Total Websites */}
-            <div className="bg-slate-900 border border-slate-700 rounded-lg p-3 shadow-lg">
+            <div className="bg-slate-900 border border-slate-700 rounded-lg p-3 shadow-sm">
               <div className="flex items-center space-x-1.5 mb-1.5">
                 <TrendingUp className="w-3.5 h-3.5 text-green-400" />
                 <p className="text-[10px] font-medium text-slate-400 uppercase tracking-wider">Website</p>
@@ -154,7 +153,7 @@ const SimplePage = () => {
 
             {/* USDT */}
             {stats.totalUSDT > 0 && (
-              <div className="bg-emerald-900 border border-emerald-700 rounded-lg p-3 shadow-lg">
+              <div className="bg-emerald-900 border border-emerald-700 rounded-lg p-3 shadow-sm">
                 <div className="flex items-center space-x-1.5 mb-1.5">
                   <DollarSign className="w-3.5 h-3.5 text-emerald-300" />
                   <p className="text-[10px] font-medium text-emerald-200 uppercase tracking-wider">USDT</p>
@@ -165,7 +164,7 @@ const SimplePage = () => {
 
             {/* USD */}
             {stats.totalUSD > 0 && (
-              <div className="bg-blue-900 border border-blue-700 rounded-lg p-3 shadow-lg">
+              <div className="bg-blue-900 border border-blue-700 rounded-lg p-3 shadow-sm">
                 <div className="flex items-center space-x-1.5 mb-1.5">
                   <DollarSign className="w-3.5 h-3.5 text-blue-300" />
                   <p className="text-[10px] font-medium text-blue-200 uppercase tracking-wider">USD</p>
@@ -176,7 +175,7 @@ const SimplePage = () => {
 
             {/* VND */}
             {stats.totalVND > 0 && (
-              <div className="bg-amber-900 border border-amber-700 rounded-lg p-3 shadow-lg">
+              <div className="bg-amber-900 border border-amber-700 rounded-lg p-3 shadow-sm">
                 <div className="flex items-center space-x-1.5 mb-1.5">
                   <DollarSign className="w-3.5 h-3.5 text-amber-300" />
                   <p className="text-[10px] font-medium text-amber-200 uppercase tracking-wider">VND</p>
@@ -186,8 +185,6 @@ const SimplePage = () => {
             )}
           </div>
         )}
-
-        {error && <ErrorAlert message={error} onClose={() => setError('')} />}
 
         {/* Upload Section - Always visible */}
         <div className="bg-white border border-gray-200 rounded-lg shadow-sm p-4 mb-4">

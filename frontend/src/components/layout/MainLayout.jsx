@@ -1,16 +1,16 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { FileText, Tag, Activity } from 'lucide-react';
+import { FileText, Tag, Activity, PlusSquare } from 'lucide-react';
 
 const MainLayout = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Top Navigation Bar - Crypto Style */}
-      <nav className="bg-slate-900 border-b border-slate-700 sticky top-0 z-50 shadow-lg">
+      <nav className="bg-slate-900 border-b border-slate-700 sticky top-0 z-50 shadow-sm">
         <div className="max-w-7xl mx-auto px-6">
           <div className="flex items-center justify-between h-14">
             {/* Logo/Brand */}
             <div className="flex items-center space-x-2.5">
-              <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center shadow-md">
+              <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center shadow-sm">
                 <FileText className="w-5 h-5 text-white" strokeWidth={2.5} />
               </div>
               <div>
@@ -22,11 +22,25 @@ const MainLayout = () => {
             {/* Navigation Tabs */}
             <div className="flex items-center space-x-1.5">
               <NavLink
+                to="/manual-invoice"
+                className={({ isActive }) =>
+                  `px-3 py-1.5 text-xs rounded-md font-medium transition-all flex items-center space-x-1.5 ${
+                    isActive
+                      ? 'bg-blue-600 text-white'
+                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  }`
+                }
+              >
+                <PlusSquare className="w-3.5 h-3.5" />
+                <span>Tạo phiếu mới</span>
+              </NavLink>
+
+              <NavLink
                 to="/"
                 className={({ isActive }) =>
                   `px-3 py-1.5 text-xs rounded-md font-medium transition-all flex items-center space-x-1.5 ${
                     isActive
-                      ? 'bg-blue-600 text-white shadow-lg'
+                      ? 'bg-blue-600 text-white'
                       : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                   }`
                 }
@@ -40,7 +54,7 @@ const MainLayout = () => {
                 className={({ isActive }) =>
                   `px-3 py-1.5 text-xs rounded-md font-medium transition-all flex items-center space-x-1.5 ${
                     isActive
-                      ? 'bg-blue-600 text-white shadow-lg'
+                      ? 'bg-blue-600 text-white'
                       : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                   }`
                 }
@@ -54,7 +68,7 @@ const MainLayout = () => {
                 className={({ isActive }) =>
                   `px-3 py-1.5 text-xs rounded-md font-medium transition-all flex items-center space-x-1.5 ${
                     isActive
-                      ? 'bg-blue-600 text-white shadow-lg'
+                      ? 'bg-blue-600 text-white'
                       : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                   }`
                 }

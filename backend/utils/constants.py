@@ -28,6 +28,7 @@ CSV_COLUMNS = {
     'THUONG_HIEU': 'Thương hiệu',
     'PHAN_LOAI_BRAND': 'Phân loại Brand',
     'DOMAIN': 'DOMAIN',
+    'SITE_DICH_VU': 'Site dịch vụ',
     'MUC_DICH': 'Text mới/Gia hạn',
     'NGAY_LEN_TEXT': 'Ngày lên text',
     'NGAY_HET_HAN': 'Ngày hết hạn',
