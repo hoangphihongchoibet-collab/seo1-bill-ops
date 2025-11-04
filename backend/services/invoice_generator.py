@@ -38,11 +38,15 @@ class InvoiceGenerator:
         if any(keyword in payment_upper for keyword in crypto_keywords):
             return 'crypto'
 
-        # Bank format: "015156688 - Nguyen Thi Hai - VIB"
-        # Usually has account number (digits) - Name - Bank name
+        # Bank format can be:
+        # "015156688 - Nguyen Thi Hai - VIB" OR
+        # "Vietinbank - Nguyễn Bá Huy - 0981477888"
         parts = self.payment_address.split(' - ')
-        if len(parts) >= 3 and parts[0].strip().replace(' ', '').isdigit():
-            return 'bank'
+        if len(parts) >= 3:
+            # Check if any part is all digits (account number)
+            has_account_number = any(part.strip().replace(' ', '').isdigit() for part in parts)
+            if has_account_number:
+                return 'bank'
 
         return 'unknown'
     
@@ -227,26 +231,47 @@ class InvoiceGenerator:
         if self.payment_method == 'crypto':
             # Crypto wallet format: "USDT - BEP20 - 0x48778..."
             parts = self.payment_address.split(' - ')
+
             if len(parts) >= 3:
-                wallet_type = ' - '.join(parts[:2])  # "USDT - BEP20"
+                wallet_type = parts[1]  # "BEP20" only
                 wallet_code = parts[2]  # "0x48778..."
-                lines.append(f"- Ví: {wallet_type}")
-                lines.append(f"- Mã: {wallet_code}")
+                lines.append(f"Ví: {wallet_type}")
+                lines.append(f"Mã: {wallet_code}")
+            elif len(parts) == 2:
+                # If format is "BEP20 - 0x48778..." (missing USDT)
+                wallet_type = parts[0]
+                wallet_code = parts[1]
+                lines.append(f"Ví: {wallet_type}")
+                lines.append(f"Mã: {wallet_code}")
             else:
                 # Fallback if format is unexpected
                 lines.append(self.payment_address)
 
         elif self.payment_method == 'bank':
-            # Bank format: "015156688 - Nguyen Thi Hai - VIB"
+            # Bank format can be:
+            # "015156688 - Nguyen Thi Hai - VIB" OR
+            # "Vietinbank - Nguyễn Bá Huy - 0981477888"
             parts = self.payment_address.split(' - ')
             if len(parts) >= 3:
-                account_number = parts[0].strip()
-                account_name = parts[1].strip()
-                bank_name = parts[2].strip()
-                lines.append(f"- Tên Ngân Hàng: {bank_name}")
-                lines.append(f"- Số Tài Khoản: {account_number}")
-                lines.append(f"- Tên Chủ Thẻ: {account_name}")
-                lines.append(f"- Nội dung chuyển khoản: ABC")
+                part0 = parts[0].strip()
+                part1 = parts[1].strip()
+                part2 = parts[2].strip()
+
+                # Detect format: if first part is all digits, it's account number first
+                if part0.replace(' ', '').isdigit():
+                    # Format: "Account - Name - Bank"
+                    account_number = part0
+                    account_name = part1
+                    bank_name = part2
+                else:
+                    # Format: "Bank - Name - Account"
+                    bank_name = part0
+                    account_name = part1
+                    account_number = part2
+
+                lines.append(f"Ngân hàng: {bank_name}")
+                lines.append(f"Số TK: {account_number}")
+                lines.append(f"Chủ TK: {account_name}")
             else:
                 # Fallback if format is unexpected
                 lines.append(self.payment_address)

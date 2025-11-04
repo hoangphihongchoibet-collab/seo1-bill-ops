@@ -79,8 +79,20 @@ def create_manual_invoice():
         link_nghiem_thu = metadata.get('link_nghiem_thu', '')
         nghiem_thu_type = metadata.get('nghiem_thu_type', 'Nghiệm thu trước')
         payment_wallet_type = metadata.get('payment_wallet_type', 'USDT - BEP20')
-        payment_address = metadata.get('payment_address', 'Chưa cung cấp')
+        payment_address_raw = metadata.get('payment_address', 'Chưa cung cấp')
         link_bao_gia = metadata.get('link_bao_gia', '')
+
+        # Combine payment_wallet_type and payment_address into full format
+        # Format: "USDT - BEP20 - 0x48778..."
+        if payment_address_raw and payment_address_raw != 'Chưa cung cấp':
+            # Check if already has full format (has " - " separator)
+            if ' - ' in payment_address_raw:
+                payment_address = payment_address_raw
+            else:
+                # Single value, combine with wallet type
+                payment_address = f"{payment_wallet_type} - {payment_address_raw}"
+        else:
+            payment_address = payment_address_raw
 
         # Generate invoice text
         generator = InvoiceGenerator(
