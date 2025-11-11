@@ -36,8 +36,8 @@ function App() {
       />
       <Routes>
         <Route element={<MainLayout />}>
-          <Route path="/" element={<SimplePage />} />
-          <Route path="/manual-invoice" element={<ManualInvoicePage />} />
+          <Route path="/" element={<ManualInvoicePage />} />
+          <Route path="/upload-csv" element={<SimplePage />} />
           <Route path="/brand-codes" element={<BrandMappingPage />} />
           <Route path="/logs" element={<ActivityLogsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />

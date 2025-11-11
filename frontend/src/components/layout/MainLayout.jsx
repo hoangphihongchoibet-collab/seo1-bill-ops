@@ -22,7 +22,8 @@ const MainLayout = () => {
             {/* Navigation Tabs */}
             <div className="flex items-center space-x-1.5">
               <NavLink
-                to="/manual-invoice"
+                to="/"
+                end
                 className={({ isActive }) =>
                   `px-3 py-1.5 text-xs rounded-md font-medium transition-all flex items-center space-x-1.5 ${
                     isActive
@@ -36,7 +37,7 @@ const MainLayout = () => {
               </NavLink>
 
               <NavLink
-                to="/"
+                to="/upload-csv"
                 className={({ isActive }) =>
                   `px-3 py-1.5 text-xs rounded-md font-medium transition-all flex items-center space-x-1.5 ${
                     isActive
