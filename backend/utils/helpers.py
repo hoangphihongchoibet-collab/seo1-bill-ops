@@ -3,7 +3,18 @@ Helper functions
 """
 from datetime import datetime
 from dateutil.relativedelta import relativedelta
+from decimal import Decimal, ROUND_HALF_UP
 import re
+
+def round_half_up(value):
+    """
+    Round half up (0.5 rounds up to 1)
+    Examples:
+        2650.5 -> 2651
+        2650.4 -> 2650
+        2650.6 -> 2651
+    """
+    return int(Decimal(str(value)).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
 
 def format_currency(amount, decimals=2):
     """

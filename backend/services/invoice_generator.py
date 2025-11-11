@@ -1,7 +1,7 @@
 """
 Invoice Generator Service - Generate formatted invoice text
 """
-from utils.helpers import format_currency, calculate_time_period, format_muc_dich
+from utils.helpers import format_currency, calculate_time_period, format_muc_dich, round_half_up
 
 class InvoiceGenerator:
     """Generate invoice text output"""
@@ -88,25 +88,25 @@ class InvoiceGenerator:
         if self.payment_method == 'crypto':
             if currency.upper() in ['VND', 'VNĐ']:
                 # CSV is in VND, need to convert to USDT for crypto payment
-                lines.append(f"Tổng thành tiền: {format_currency(total_vnd, decimals=0)} VND")
+                lines.append(f"Tổng thành tiền: {format_currency(round_half_up(total_vnd), decimals=0)} VND")
                 if exchange_rate > 0:
-                    lines.append(f"Tỉ giá ngày {today}: 1 USDT = {format_currency(exchange_rate, decimals=0)} VND")
-                    lines.append(f"Tổng phiếu thanh toán đã chuyển đổi: {format_currency(round(total_usdt), decimals=0)} USDT (Đã làm tròn)")
+                    lines.append(f"Tỉ giá ngày {today}: 1 USDT = {format_currency(round_half_up(exchange_rate), decimals=0)} VND")
+                    lines.append(f"Tổng phiếu thanh toán đã chuyển đổi: {format_currency(round_half_up(total_usdt), decimals=0)} USDT (Đã làm tròn)")
                 lines.append("=======")
-                lines.append(f"Tổng phiếu thanh toán: {format_currency(round(total_usdt), decimals=0)} USDT")
+                lines.append(f"Tổng phiếu thanh toán: {format_currency(round_half_up(total_usdt), decimals=0)} USDT")
             elif currency.upper() in ['USDT', 'USD']:
                 # CSV is already in USDT/USD - NO conversion needed
-                lines.append(f"Tổng phiếu thanh toán: {format_currency(round(total_usdt), decimals=0)} USDT")
+                lines.append(f"Tổng phiếu thanh toán: {format_currency(round_half_up(total_usdt), decimals=0)} USDT")
             else:
                 # Fallback for other currencies
-                lines.append(f"Tổng phiếu thanh toán: {format_currency(round(total), decimals=0)} {currency}")
+                lines.append(f"Tổng phiếu thanh toán: {format_currency(round_half_up(total), decimals=0)} {currency}")
         else:
             # Bank payment (VND) - no exchange rate conversion
             if currency.upper() in ['VND', 'VNĐ']:
-                lines.append(f"Tổng phiếu thanh toán: {format_currency(round(total_vnd), decimals=0)} VND")
+                lines.append(f"Tổng phiếu thanh toán: {format_currency(round_half_up(total_vnd), decimals=0)} VND")
             else:
                 # Fallback
-                lines.append(f"Tổng phiếu thanh toán: {format_currency(round(total), decimals=0)} {currency}")
+                lines.append(f"Tổng phiếu thanh toán: {format_currency(round_half_up(total), decimals=0)} {currency}")
 
         lines.append("=======")
 
@@ -234,14 +234,16 @@ class InvoiceGenerator:
             parts = self.payment_address.split(' - ')
 
             if len(parts) >= 3:
-                wallet_type = parts[1]  # "BEP20" only
-                wallet_code = parts[2]  # "0x48778..."
-                lines.append(f"Ví: {wallet_type}")
+                # Format: "USDT - BEP20 - 0x..."
+                currency = parts[0].strip()  # "USDT"
+                network = parts[1].strip()   # "BEP20"
+                wallet_code = parts[2].strip()  # "0x48778..."
+                lines.append(f"Ví: {currency} - {network}")
                 lines.append(f"Mã: {wallet_code}")
             elif len(parts) == 2:
                 # If format is "BEP20 - 0x48778..." (missing USDT)
-                wallet_type = parts[0]
-                wallet_code = parts[1]
+                wallet_type = parts[0].strip()
+                wallet_code = parts[1].strip()
                 lines.append(f"Ví: {wallet_type}")
                 lines.append(f"Mã: {wallet_code}")
             else:
