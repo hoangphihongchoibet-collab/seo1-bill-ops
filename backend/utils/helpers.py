@@ -5,9 +5,23 @@ from datetime import datetime
 from dateutil.relativedelta import relativedelta
 import re
 
-def format_currency(amount):
-    """Format currency with comma separator"""
-    return f"{amount:,.0f}"
+def format_currency(amount, decimals=2):
+    """
+    Format currency with comma separator
+    Automatically removes trailing zeros and unnecessary decimal points
+    Examples:
+        13.50 -> 13.5
+        135.00 -> 135
+        1234.56 -> 1,234.56
+    Args:
+        amount: The amount to format
+        decimals: Number of decimal places (default 2)
+    """
+    formatted = f"{amount:,.{decimals}f}"
+    # Remove trailing zeros after decimal point
+    if '.' in formatted:
+        formatted = formatted.rstrip('0').rstrip('.')
+    return formatted
 
 def calculate_time_period(start_date, end_date):
     """

@@ -88,25 +88,25 @@ class InvoiceGenerator:
         if self.payment_method == 'crypto':
             if currency.upper() in ['VND', 'VNĐ']:
                 # CSV is in VND, need to convert to USDT for crypto payment
-                lines.append(f"Tổng thành tiền: {format_currency(total_vnd)} VND")
+                lines.append(f"Tổng thành tiền: {format_currency(total_vnd, decimals=0)} VND")
                 if exchange_rate > 0:
-                    lines.append(f"Tỉ giá ngày {today}: 1 USDT = {format_currency(exchange_rate)} VND")
-                    lines.append(f"Tổng phiếu thanh toán đã chuyển đổi: {int(total_usdt)} USDT (Đã làm tròn)")
+                    lines.append(f"Tỉ giá ngày {today}: 1 USDT = {format_currency(exchange_rate, decimals=0)} VND")
+                    lines.append(f"Tổng phiếu thanh toán đã chuyển đổi: {format_currency(round(total_usdt), decimals=0)} USDT (Đã làm tròn)")
                 lines.append("=======")
-                lines.append(f"Tổng phiếu thanh toán: {int(total_usdt)} USDT")
+                lines.append(f"Tổng phiếu thanh toán: {format_currency(round(total_usdt), decimals=0)} USDT")
             elif currency.upper() in ['USDT', 'USD']:
                 # CSV is already in USDT/USD - NO conversion needed
-                lines.append(f"Tổng phiếu thanh toán: {format_currency(total_usdt)} USDT")
+                lines.append(f"Tổng phiếu thanh toán: {format_currency(round(total_usdt), decimals=0)} USDT")
             else:
                 # Fallback for other currencies
-                lines.append(f"Tổng phiếu thanh toán: {format_currency(total)} {currency}")
+                lines.append(f"Tổng phiếu thanh toán: {format_currency(round(total), decimals=0)} {currency}")
         else:
             # Bank payment (VND) - no exchange rate conversion
             if currency.upper() in ['VND', 'VNĐ']:
-                lines.append(f"Tổng phiếu thanh toán: {format_currency(total_vnd)} VND")
+                lines.append(f"Tổng phiếu thanh toán: {format_currency(round(total_vnd), decimals=0)} VND")
             else:
                 # Fallback
-                lines.append(f"Tổng phiếu thanh toán: {format_currency(total)} {currency}")
+                lines.append(f"Tổng phiếu thanh toán: {format_currency(round(total), decimals=0)} {currency}")
 
         lines.append("=======")
 
@@ -193,15 +193,16 @@ class InvoiceGenerator:
         currency = self.currency_info.get('currency', 'USDT')
 
         lines.append("5. Số tiền thanh toán:")
-        lines.append(f"- Tổng nguyên giá: {format_currency(totals['total_price'])} {currency}")
+        # Brand costs: show with 2 decimal places, no rounding
+        lines.append(f"- Tổng nguyên giá: {format_currency(totals['total_price'], decimals=2)} {currency}")
 
         # Format discount percentage
         if discount_pct > 0:
-            lines.append(f"- Tổng CK ({discount_pct}%): {format_currency(totals['total_discount'])} {currency}")
+            lines.append(f"- Tổng CK ({discount_pct}%): {format_currency(totals['total_discount'], decimals=2)} {currency}")
         else:
-            lines.append(f"- Tổng CK (0%): {format_currency(totals['total_discount'])} {currency}")
+            lines.append(f"- Tổng CK (0%): {format_currency(totals['total_discount'], decimals=2)} {currency}")
 
-        lines.append(f"- Thành tiền: {format_currency(totals['total_amount'])} {currency}")
+        lines.append(f"- Thành tiền: {format_currency(totals['total_amount'], decimals=2)} {currency}")
         
         return '\n'.join(lines)
     
