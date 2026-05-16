@@ -5,10 +5,11 @@ from utils.helpers import format_currency, calculate_time_period, format_muc_dic
 
 class InvoiceGenerator:
     """Generate invoice text output"""
-    
+
     def __init__(self, nguoi_de_xuat, loai_dich_vu, groups_data,
                  link_nghiem_thu, nghiem_thu_type, link_bao_gia,
-                 payment_wallet_type, payment_address, domains, currency_info=None):
+                 payment_wallet_type, payment_address, domains, currency_info=None,
+                 parsed_payment=None):
         self.nguoi_de_xuat = nguoi_de_xuat
         self.loai_dich_vu = loai_dich_vu
         self.groups_data = groups_data
@@ -19,6 +20,7 @@ class InvoiceGenerator:
         self.payment_address = payment_address
         self.domains = domains
         self.currency_info = currency_info or {}
+        self.parsed_payment = parsed_payment or {}
 
         # Detect payment method type
         self.payment_method = self._detect_payment_method()
@@ -221,7 +223,7 @@ class InvoiceGenerator:
         return '\n'.join(lines) if lines else ""
     
     def _generate_payment_section(self):
-        """Generate payment information section - different format for crypto vs bank"""
+        """Generate payment information section - uses parsed payment data"""
         lines = []
         lines.append("Thông tin thanh toán")
 
@@ -229,6 +231,49 @@ class InvoiceGenerator:
             lines.append("Chưa cung cấp")
             return '\n'.join(lines)
 
+        # Use parsed payment data if available
+        payment_type = self.parsed_payment.get('payment_type')
+
+        if payment_type == 'crypto':
+            # Use parsed crypto data
+            network = self.parsed_payment.get('network')
+            wallet_address = self.parsed_payment.get('wallet_address')
+
+            if network and wallet_address:
+                lines.append(f"Ví: USDT - {network}")
+                lines.append(f"Mã: {wallet_address}")
+            elif wallet_address:
+                lines.append(f"Ví: USDT")
+                lines.append(f"Mã: {wallet_address}")
+            else:
+                # Fallback to old parsing
+                self._generate_payment_section_fallback(lines)
+
+        elif payment_type == 'bank':
+            # Use parsed bank data
+            bank_name = self.parsed_payment.get('bank_name')
+            account_number = self.parsed_payment.get('account_number')
+            account_holder = self.parsed_payment.get('account_holder')
+
+            if bank_name:
+                lines.append(f"Ngân hàng: {bank_name}")
+            if account_number:
+                lines.append(f"Số TK: {account_number}")
+            if account_holder:
+                lines.append(f"Chủ TK: {account_holder}")
+
+            # If missing any critical info, show raw text as fallback
+            if not (bank_name or account_number or account_holder):
+                lines.append(self.payment_address)
+
+        else:
+            # No parsed data available, use fallback
+            self._generate_payment_section_fallback(lines)
+
+        return '\n'.join(lines)
+
+    def _generate_payment_section_fallback(self, lines):
+        """Fallback method for when parsed data is not available"""
         if self.payment_method == 'crypto':
             # Crypto wallet format: "USDT - BEP20 - 0x48778..."
             parts = self.payment_address.split(' - ')
@@ -282,8 +327,6 @@ class InvoiceGenerator:
         else:
             # Unknown format - show as is
             lines.append(self.payment_address)
-
-        return '\n'.join(lines)
 
     def _generate_websites_section(self):
         """Generate websites list section - always show domains/websites"""

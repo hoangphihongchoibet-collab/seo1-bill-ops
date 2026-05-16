@@ -15,7 +15,7 @@ def init_db(app):
     
     with app.app_context():
         # Import models to register them
-        from models import user, brand_mapping, invoice, invoice_group, invoice_item, activity_log
+        from models import user, brand_mapping, invoice, invoice_group, invoice_item
         
         # Create all tables
         db.create_all()

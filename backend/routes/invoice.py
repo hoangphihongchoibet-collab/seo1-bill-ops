@@ -10,10 +10,10 @@ from models.invoice import Invoice
 from models.invoice_group import InvoiceGroup
 from models.invoice_item import InvoiceItem
 from models.brand_mapping import BrandMapping
-from models.activity_log import create_activity_log
 from services.csv_parser import CSVParser
 from services.grouping_service import GroupingService
 from services.invoice_generator import InvoiceGenerator
+from services.payment_parser import PaymentParser
 from database.db import db
 from utils.constants import ROLE_ADMIN
 from utils.helpers import parse_date
@@ -26,32 +26,12 @@ UPLOAD_FOLDER = '/tmp/uploads'
 # @jwt_required()  # Disabled for testing
 def create_manual_invoice():
     """Create new invoice from manual JSON data"""
-    print("=== CREATE MANUAL INVOICE CALLED ===")
     user_id = 1  # get_jwt_identity()  # Hardcoded for testing
 
-    # Get client info for logging
-    ip_address = request.remote_addr
-    user_agent = request.headers.get('User-Agent', '')[:255]
-    print(f"User info: user_id={user_id}, ip={ip_address}")
-
     try:
-        # Get JSON data
         data = request.get_json()
-        print(f"Request data received: {type(data)}")
-        if data:
-            print(f"Data keys: {data.keys()}")
-            print(f"Items count: {len(data.get('items', []))}")
 
         if not data or 'items' not in data:
-            create_activity_log(
-                action='create_manual_invoice',
-                status='error',
-                user_id=user_id,
-                error_message='Không có dữ liệu được gửi',
-                error_type='ValidationError',
-                ip_address=ip_address,
-                user_agent=user_agent
-            )
             return jsonify({'error': 'Không có dữ liệu được gửi'}), 400
 
         items = data['items']
@@ -82,19 +62,18 @@ def create_manual_invoice():
         payment_address_raw = metadata.get('payment_address', 'Chưa cung cấp')
         link_bao_gia = metadata.get('link_bao_gia', '')
 
-        # Combine payment_wallet_type and payment_address into full format
-        # Format: "USDT - BEP20 - 0x48778..."
-        if payment_address_raw and payment_address_raw != 'Chưa cung cấp':
-            # Check if already has full format (has " - " separator)
-            if ' - ' in payment_address_raw:
-                payment_address = payment_address_raw
-            else:
-                # Single value, combine with wallet type
-                payment_address = f"{payment_wallet_type} - {payment_address_raw}"
-        else:
-            payment_address = payment_address_raw
+        # Parse payment information
+        payment_parser = PaymentParser(payment_address_raw)
+        parsed_payment = payment_parser.parse()
 
-        # Generate invoice text
+        # Keep raw payment_address as-is since we'll use parsed data for display
+        payment_address = payment_address_raw
+
+        # Update payment_wallet_type from parsed data if available
+        if parsed_payment.get('payment_type'):
+            payment_wallet_type = payment_parser.get_payment_wallet_type()
+
+        # Generate invoice text with parsed payment data
         generator = InvoiceGenerator(
             nguoi_de_xuat=nguoi_de_xuat,
             loai_dich_vu=loai_dich_vu,
@@ -105,11 +84,12 @@ def create_manual_invoice():
             payment_wallet_type=payment_wallet_type,
             payment_address=payment_address,
             domains=domains,
-            currency_info=currency_totals
+            currency_info=currency_totals,
+            parsed_payment=parsed_payment
         )
         invoice_text = generator.generate()
 
-        # Create invoice
+        # Create invoice with parsed payment details
         invoice = Invoice(
             user_id=user_id,
             nguoi_de_xuat=nguoi_de_xuat,
@@ -119,7 +99,16 @@ def create_manual_invoice():
             link_bao_gia=link_bao_gia,
             payment_wallet_type=payment_wallet_type,
             payment_address=payment_address,
+            payment_network=parsed_payment.get('network'),
+            payment_wallet_address=parsed_payment.get('wallet_address'),
+            payment_bank_name=parsed_payment.get('bank_name'),
+            payment_account_number=parsed_payment.get('account_number'),
+            payment_account_holder=parsed_payment.get('account_holder'),
             total_amount=total_amount,
+            currency=currency_totals.get('currency'),
+            exchange_rate=currency_totals.get('exchange_rate'),
+            total_vnd=currency_totals.get('total_vnd'),
+            total_usdt=currency_totals.get('total_usdt'),
             invoice_text=invoice_text
         )
         db.session.add(invoice)
@@ -158,29 +147,6 @@ def create_manual_invoice():
 
         db.session.commit()
 
-        # Log successful invoice creation
-        create_activity_log(
-            action='create_manual_invoice',
-            status='success',
-            user_id=user_id,
-            resource_type='invoice',
-            resource_id=invoice.id,
-            items_count=len(items),
-            total_amount=total_amount,
-            currency=currency_totals.get('currency', 'USDT'),
-            ip_address=ip_address,
-            user_agent=user_agent,
-            metadata={
-                'nguoi_de_xuat': nguoi_de_xuat,
-                'loai_dich_vu': loai_dich_vu,
-                'groups_count': len(groups_data),
-                'domains_count': len(domains),
-                'exchange_rate': currency_totals.get('exchange_rate', 0),
-                'total_vnd': currency_totals.get('total_vnd', 0),
-                'total_usdt': currency_totals.get('total_usdt', 0)
-            }
-        )
-
         return jsonify({
             'message': 'Tạo invoice thành công',
             'invoice': invoice.to_dict(include_text=True)
@@ -188,23 +154,9 @@ def create_manual_invoice():
 
     except Exception as e:
         db.session.rollback()
-
-        # Print detailed error for debugging
         import traceback
         print(f"ERROR in create_manual_invoice: {str(e)}")
         print(traceback.format_exc())
-
-        # Log error
-        create_activity_log(
-            action='create_manual_invoice',
-            status='error',
-            user_id=user_id,
-            error_message=str(e),
-            error_type=type(e).__name__,
-            ip_address=ip_address,
-            user_agent=user_agent
-        )
-
         return jsonify({'error': f'Lỗi tạo invoice: {str(e)}'}), 500
 
 @invoice_bp.route('', methods=['POST'])
@@ -213,38 +165,19 @@ def create_invoice():
     """Create new invoice from CSV"""
     user_id = 1  # get_jwt_identity()  # Hardcoded for testing
 
-    # Get client info for logging
-    ip_address = request.remote_addr
-    user_agent = request.headers.get('User-Agent', '')[:255]  # Truncate to 255 chars
-
-    # Check if file in request
     if 'file' not in request.files:
-        create_activity_log(
-            action='upload_csv',
-            status='error',
-            user_id=user_id,
-            error_message='Không có file được upload',
-            error_type='ValidationError',
-            ip_address=ip_address,
-            user_agent=user_agent
-        )
         return jsonify({'error': 'Không có file được upload'}), 400
 
     file = request.files['file']
 
-    # Get form data (optional - will fallback to CSV data)
     link_nghiem_thu = request.form.get('link_nghiem_thu', '')
     nghiem_thu_type = request.form.get('nghiem_thu_type', 'Nghiệm thu trước')
     payment_wallet_type = request.form.get('payment_wallet_type', 'USDT - BEP20')
     payment_address = request.form.get('payment_address', '')
 
-    # Save file temporarily
     filename = secure_filename(file.filename)
     filepath = os.path.join(UPLOAD_FOLDER, filename)
     file.save(filepath)
-
-    # Get file size
-    file_size = os.path.getsize(filepath)
     
     try:
         # Parse CSV
@@ -292,7 +225,15 @@ def create_invoice():
         if not payment_address:
             payment_address = 'Chưa cung cấp'
 
-        # Generate invoice text
+        # Parse payment information
+        payment_parser = PaymentParser(payment_address)
+        parsed_payment = payment_parser.parse()
+
+        # Update payment_wallet_type from parsed data if available
+        if parsed_payment.get('payment_type'):
+            payment_wallet_type = payment_parser.get_payment_wallet_type()
+
+        # Generate invoice text with parsed payment data
         generator = InvoiceGenerator(
             nguoi_de_xuat=nguoi_de_xuat,
             loai_dich_vu=loai_dich_vu,
@@ -303,11 +244,12 @@ def create_invoice():
             payment_wallet_type=payment_wallet_type,
             payment_address=payment_address,
             domains=domains,
-            currency_info=currency_totals
+            currency_info=currency_totals,
+            parsed_payment=parsed_payment
         )
         invoice_text = generator.generate()
-        
-        # Create invoice
+
+        # Create invoice with parsed payment details
         invoice = Invoice(
             user_id=user_id,
             nguoi_de_xuat=nguoi_de_xuat,
@@ -317,12 +259,21 @@ def create_invoice():
             link_bao_gia=link_bao_gia,
             payment_wallet_type=payment_wallet_type,
             payment_address=payment_address,
+            payment_network=parsed_payment.get('network'),
+            payment_wallet_address=parsed_payment.get('wallet_address'),
+            payment_bank_name=parsed_payment.get('bank_name'),
+            payment_account_number=parsed_payment.get('account_number'),
+            payment_account_holder=parsed_payment.get('account_holder'),
             total_amount=total_amount,
+            currency=currency_totals.get('currency'),
+            exchange_rate=currency_totals.get('exchange_rate'),
+            total_vnd=currency_totals.get('total_vnd'),
+            total_usdt=currency_totals.get('total_usdt'),
             invoice_text=invoice_text
         )
         db.session.add(invoice)
         db.session.flush()  # Get invoice.id
-        
+
         # Create groups and items
         for group_data in groups_data:
             group = InvoiceGroup(
@@ -356,31 +307,6 @@ def create_invoice():
         
         db.session.commit()
 
-        # Log successful invoice creation
-        create_activity_log(
-            action='create_invoice',
-            status='success',
-            user_id=user_id,
-            resource_type='invoice',
-            resource_id=invoice.id,
-            filename=filename,
-            file_size=file_size,
-            items_count=len(items),
-            total_amount=total_amount,
-            currency=currency_totals.get('currency', 'USDT'),
-            ip_address=ip_address,
-            user_agent=user_agent,
-            metadata={
-                'nguoi_de_xuat': nguoi_de_xuat,
-                'loai_dich_vu': loai_dich_vu,
-                'groups_count': len(groups_data),
-                'domains_count': len(domains),
-                'exchange_rate': currency_totals.get('exchange_rate', 0),
-                'total_vnd': currency_totals.get('total_vnd', 0),
-                'total_usdt': currency_totals.get('total_usdt', 0)
-            }
-        )
-
         return jsonify({
             'message': 'Tạo invoice thành công',
             'invoice': invoice.to_dict(include_text=True)
@@ -388,20 +314,6 @@ def create_invoice():
 
     except Exception as e:
         db.session.rollback()
-
-        # Log error
-        create_activity_log(
-            action='create_invoice',
-            status='error',
-            user_id=user_id,
-            filename=filename,
-            file_size=file_size,
-            error_message=str(e),
-            error_type=type(e).__name__,
-            ip_address=ip_address,
-            user_agent=user_agent
-        )
-
         return jsonify({'error': f'Lỗi tạo invoice: {str(e)}'}), 500
     finally:
         if os.path.exists(filepath):

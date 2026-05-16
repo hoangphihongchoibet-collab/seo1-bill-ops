@@ -2,7 +2,7 @@
 CSV Parser Service
 """
 import pandas as pd
-from utils.helpers import parse_date, clean_string
+from utils.helpers import parse_date, clean_string, parse_discount_input
 from utils.constants import CSV_COLUMNS
 
 class CSVParser:
@@ -47,11 +47,18 @@ class CSVParser:
         if self.df is None or len(self.df) == 0:
             self.errors.append("Không có dữ liệu trong file CSV")
             return None
-        
+
         extracted_items = []
-        
+
         for idx, row in self.df.iterrows():
             try:
+                # Parse nguyen_gia first (needed for discount calculation)
+                nguyen_gia = self._parse_float(row.get(CSV_COLUMNS['NGUYEN_GIA'], 0))
+
+                # Parse discount input (supports multiple formats: "10%", 0.1, 100)
+                chiet_khau_input = row.get(CSV_COLUMNS['CHIET_KHAU'])
+                chiet_khau = parse_discount_input(chiet_khau_input, nguyen_gia)
+
                 item = {
                     'nguoi_de_xuat': clean_string(row.get(CSV_COLUMNS['NGUOI_DE_XUAT'], '')),
                     'loai_dich_vu': clean_string(row.get(CSV_COLUMNS['LOAI_DICH_VU'], '')),
@@ -62,8 +69,8 @@ class CSVParser:
                     'muc_dich': clean_string(row.get(CSV_COLUMNS['MUC_DICH'], '')),
                     'ngay_len_text': parse_date(row.get(CSV_COLUMNS['NGAY_LEN_TEXT'])),
                     'ngay_het_han': parse_date(row.get(CSV_COLUMNS['NGAY_HET_HAN'])),
-                    'nguyen_gia': self._parse_float(row.get(CSV_COLUMNS['NGUYEN_GIA'], 0)),
-                    'chiet_khau': self._parse_float(row.get(CSV_COLUMNS['CHIET_KHAU'], 0)),
+                    'nguyen_gia': nguyen_gia,
+                    'chiet_khau': chiet_khau,  # Now supports: "10%", 0.1, or 100
                     'thanh_tien': self._parse_float(row.get(CSV_COLUMNS['THANH_TIEN'], 0)),
                     'don_vi_tien_te': clean_string(row.get(CSV_COLUMNS['DON_VI_TIEN_TE'], '')),
                     'ty_gia': self._parse_float(row.get(CSV_COLUMNS['TY_GIA'], 0)),
@@ -72,12 +79,12 @@ class CSVParser:
                     'link_hoan_thanh': clean_string(row.get(CSV_COLUMNS['LINK_HOAN_THANH'], '')),
                     'thong_tin_thanh_toan': clean_string(row.get(CSV_COLUMNS['THONG_TIN_THANH_TOAN'], ''))
                 }
-                
+
                 extracted_items.append(item)
-                
+
             except Exception as e:
                 self.errors.append(f"Lỗi xử lý dòng {idx + 3}: {str(e)}")
-        
+
         return extracted_items
     
     def _parse_float(self, value):

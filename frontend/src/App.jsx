@@ -3,8 +3,8 @@ import { Toaster } from 'react-hot-toast';
 import MainLayout from './components/layout/MainLayout';
 import SimplePage from './pages/SimplePage';
 import BrandMappingPage from './pages/BrandMappingPage';
-import ActivityLogsPage from './pages/ActivityLogsPage';
 import ManualInvoicePage from './pages/ManualInvoicePage';
+import ReportsPage from './pages/ReportsPage';
 
 // Main App Component - With Tab Navigation
 function App() {
@@ -39,7 +39,7 @@ function App() {
           <Route path="/" element={<ManualInvoicePage />} />
           <Route path="/upload-csv" element={<SimplePage />} />
           <Route path="/brand-codes" element={<BrandMappingPage />} />
-          <Route path="/logs" element={<ActivityLogsPage />} />
+          <Route path="/reports" element={<ReportsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

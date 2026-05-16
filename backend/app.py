@@ -56,12 +56,12 @@ def create_app(config_name='development'):
     from routes.brand_mapping import mapping_bp
     from routes.upload import upload_bp
     from routes.invoice import invoice_bp
-    from routes.activity_log import activity_log_bp
+    from routes.reports import reports_bp
 
     app.register_blueprint(mapping_bp)
     app.register_blueprint(upload_bp)
     app.register_blueprint(invoice_bp)
-    app.register_blueprint(activity_log_bp)
+    app.register_blueprint(reports_bp)
     
     # Health check endpoint
     @app.route('/health')

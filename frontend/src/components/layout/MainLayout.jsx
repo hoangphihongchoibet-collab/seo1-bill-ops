@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { FileText, Tag, Activity, PlusSquare } from 'lucide-react';
+import { FileText, Tag, PlusSquare, BarChart3 } from 'lucide-react';
 
 const MainLayout = () => {
   return (
@@ -65,7 +65,7 @@ const MainLayout = () => {
               </NavLink>
 
               <NavLink
-                to="/logs"
+                to="/reports"
                 className={({ isActive }) =>
                   `px-3 py-1.5 text-xs rounded-md font-medium transition-all flex items-center space-x-1.5 ${
                     isActive
@@ -74,8 +74,8 @@ const MainLayout = () => {
                   }`
                 }
               >
-                <Activity className="w-3.5 h-3.5" />
-                <span>Logs</span>
+                <BarChart3 className="w-3.5 h-3.5" />
+                <span>Báo cáo</span>
               </NavLink>
             </div>
           </div>

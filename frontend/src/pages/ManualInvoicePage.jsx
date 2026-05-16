@@ -73,21 +73,53 @@ const ManualInvoicePage = () => {
   }
 
   // Convert date from dd/MM/yyyy to yyyy-MM-dd
-  const convertDateFormat = (dateStr) => {
-    if (!dateStr || dateStr.trim() === '') return '';
+  // Parse many date formats from Google Sheets / Excel paste into yyyy-MM-dd.
+  // Handles dd/MM/yyyy (VN default), yyyy-MM-dd, dd-MM-yyyy, dd.MM.yyyy, 2-digit
+  // year, no-leading-zero, ISO with time, US m/d/y (when d > 12 disambiguates),
+  // and English text formats like "30 Dec 2025" / "Dec 30, 2025".
+  // Returns '' if no format matches.
+  const convertDateFormat = (input) => {
+    if (input == null) return '';
+    const raw = String(input).trim();
+    if (!raw) return '';
 
-    // Check if already in yyyy-MM-dd format
-    if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-      return dateStr;
+    // Strip time portion ("2025-12-30T00:00:00" or "2025-12-30 00:00:00")
+    const s = raw.split(/[T ]/)[0];
+
+    // 1. yyyy-MM-dd / yyyy/MM/dd / yyyy.MM.dd
+    let m = s.match(/^(\d{4})[/\-.](\d{1,2})[/\-.](\d{1,2})$/);
+    if (m) {
+      const [, y, mo, d] = m;
+      const day = parseInt(d, 10);
+      const month = parseInt(mo, 10);
+      if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+        return `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      }
     }
 
-    // Parse dd/MM/yyyy format
-    const parts = dateStr.split('/');
-    if (parts.length === 3) {
-      const day = parts[0].padStart(2, '0');
-      const month = parts[1].padStart(2, '0');
-      const year = parts[2];
-      return `${year}-${month}-${day}`;
+    // 2. d/m/y or d-m-y or d.m.y (with 2- or 4-digit year)
+    m = s.match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})$/);
+    if (m) {
+      let [, a, b, y] = m;
+      if (y.length === 2) y = (parseInt(y, 10) >= 70 ? '19' : '20') + y;
+      const ai = parseInt(a, 10);
+      const bi = parseInt(b, 10);
+      let day, month;
+      if (ai > 12 && bi <= 12) { day = ai; month = bi; }       // clearly d/m
+      else if (bi > 12 && ai <= 12) { day = bi; month = ai; }  // clearly m/d (US)
+      else if (ai <= 12 && bi <= 12) { day = ai; month = bi; } // ambiguous → VN default
+      else return '';
+      if (day < 1 || day > 31 || month < 1 || month > 12) return '';
+      return `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+
+    // 3. Text formats: "Dec 30, 2025", "30 Dec 2025", etc.
+    const parsed = new Date(s);
+    if (!isNaN(parsed.getTime())) {
+      const y = parsed.getFullYear();
+      const mo = String(parsed.getMonth() + 1).padStart(2, '0');
+      const d = String(parsed.getDate()).padStart(2, '0');
+      return `${y}-${mo}-${d}`;
     }
 
     return '';
@@ -111,9 +143,31 @@ const ManualInvoicePage = () => {
 
             // Handle number fields
             if (col.type === 'number') {
-              // Remove commas and quotes from numbers
-              value = value.replace(/,/g, '').replace(/"/g, '');
-              row[col.key] = parseFloat(value) || 0;
+              // Handle discount field (chiet_khau) - support multiple formats
+              if (col.key === 'chiet_khau') {
+                // Get nguyen_gia (already parsed or being parsed)
+                const nguyen_gia = row.nguyen_gia || parseFloat(values[COLUMNS.findIndex(c => c.key === 'nguyen_gia')]) || 0;
+
+                // Parse discount: supports "10%", 0.1 (as 10%), or 100 (absolute)
+                if (value.includes('%')) {
+                  // Case 1: String with % (e.g., "10%")
+                  const pct = parseFloat(value.replace('%', '').replace(/,/g, ''));
+                  row[col.key] = (pct / 100) * nguyen_gia;
+                } else {
+                  const numValue = parseFloat(value.replace(/,/g, '').replace(/"/g, '')) || 0;
+                  // Case 2: Decimal 0-1 (e.g., 0.1 = 10%)
+                  if (numValue > 0 && numValue < 1) {
+                    row[col.key] = numValue * nguyen_gia;
+                  } else {
+                    // Case 3: Absolute value
+                    row[col.key] = numValue;
+                  }
+                }
+              } else {
+                // Other number fields - standard parsing
+                value = value.replace(/,/g, '').replace(/"/g, '');
+                row[col.key] = parseFloat(value) || 0;
+              }
             } else if (col.type === 'date') {
               // Convert date format from dd/MM/yyyy to yyyy-MM-dd
               row[col.key] = convertDateFormat(value);

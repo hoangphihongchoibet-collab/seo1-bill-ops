@@ -20,7 +20,6 @@ class User(db.Model):
     # Relationships
     invoices = db.relationship('Invoice', back_populates='user', lazy=True)
     created_mappings = db.relationship('BrandMapping', back_populates='created_by', lazy=True)
-    # activity_logs relationship defined in ActivityLog model using backref
 
     def to_dict(self):
         """Convert user to dictionary"""

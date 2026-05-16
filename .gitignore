@@ -53,3 +53,6 @@ logs/
 .coverage
 htmlcov/
 .pytest_cache/
+
+# Local data (real customer CSVs)
+data/

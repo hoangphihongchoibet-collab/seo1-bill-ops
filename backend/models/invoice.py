@@ -20,9 +20,20 @@ class Invoice(db.Model):
     link_bao_gia = db.Column(db.Text, nullable=True)
     payment_wallet_type = db.Column(db.String(120), nullable=False)  # USDT - BEP20, Ngân hàng VN
     payment_address = db.Column(db.Text, nullable=False)
+
+    # Parsed payment details (optional, for better display)
+    payment_network = db.Column(db.String(50), nullable=True)  # BEP20, TRC20, etc.
+    payment_wallet_address = db.Column(db.Text, nullable=True)  # Crypto wallet address
+    payment_bank_name = db.Column(db.String(120), nullable=True)  # Bank name
+    payment_account_number = db.Column(db.String(50), nullable=True)  # Bank account number
+    payment_account_holder = db.Column(db.String(200), nullable=True)  # Account holder name
     
     # Calculated
-    total_amount = db.Column(db.Float, nullable=False)
+    total_amount = db.Column(db.Float, nullable=False)  # Total in original currency
+    currency = db.Column(db.String(10), nullable=True, index=True)  # USDT, VND, USD
+    exchange_rate = db.Column(db.Float, nullable=True)  # Rate at creation time (1 USDT = X VND)
+    total_vnd = db.Column(db.Float, nullable=True)  # Total converted to VND
+    total_usdt = db.Column(db.Float, nullable=True)  # Total converted to USDT
     invoice_text = db.Column(db.Text, nullable=False)  # Generated output
     
     # Metadata
@@ -47,6 +58,10 @@ class Invoice(db.Model):
             'payment_wallet_type': self.payment_wallet_type,
             'payment_address': self.payment_address,
             'total_amount': self.total_amount,
+            'currency': self.currency,
+            'exchange_rate': self.exchange_rate,
+            'total_vnd': self.total_vnd,
+            'total_usdt': self.total_usdt,
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'updated_at': self.updated_at.isoformat() if self.updated_at else None,
         }

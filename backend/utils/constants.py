@@ -20,6 +20,11 @@ MUC_DICH_MAPPING = {
     'Text mới': 'Thúc đẩy ranking'
 }
 
+# Hardcoded brand → classification_code overrides (case-insensitive on thuong_hieu)
+BRAND_CODE_OVERRIDES = {
+    'GMNC': 'MT8570',
+}
+
 # CSV column names
 CSV_COLUMNS = {
     'STT': 'STT',

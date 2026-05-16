@@ -3,15 +3,26 @@ Grouping Service - Group items by brand classification
 """
 from collections import defaultdict
 from utils.helpers import calculate_discount_percentage
+from utils.constants import BRAND_CODE_OVERRIDES
 from services.exchange_rate_service import get_exchange_rate_service
 
 class GroupingService:
     """Group CSV items by brand classification"""
-    
+
     def __init__(self, items, brand_mappings):
-        self.items = items
+        self.items = self._apply_brand_overrides(items)
         # Use uppercase keys for case-insensitive lookup
         self.brand_mappings = {m.classification_code.upper(): m.group_name for m in brand_mappings}
+
+    @staticmethod
+    def _apply_brand_overrides(items):
+        """Force phan_loai_brand for known brands (e.g. GMNC → MT8570)."""
+        overrides = {k.upper(): v for k, v in BRAND_CODE_OVERRIDES.items()}
+        for item in items:
+            thuong_hieu = (item.get('thuong_hieu') or '').strip().upper()
+            if thuong_hieu in overrides:
+                item['phan_loai_brand'] = overrides[thuong_hieu]
+        return items
     
     def group_by_classification(self):
         """
